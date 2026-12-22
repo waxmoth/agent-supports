@@ -1,0 +1,10 @@
+.env
+.idea/
+backend/target/
+backend/data/
+frontend/node_modules/
+frontend/dist/
+data/
+*.db
+*.db-wal
+*.db-shm
