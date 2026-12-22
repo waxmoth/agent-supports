@@ -1,7 +1,9 @@
 use std::env;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::time::Duration;
 
+use crate::auth::AuthSettings;
 use crate::crypto::{Crypto, CryptoError};
 
 #[derive(Clone)]
@@ -11,6 +13,7 @@ pub struct Config {
     pub crypto: Crypto,
     pub admin_password: String,
     pub cors_origins: Vec<String>,
+    pub auth: AuthSettings,
 }
 
 impl Config {
@@ -47,12 +50,61 @@ impl Config {
             .filter(|s| !s.is_empty())
             .collect();
 
+        let defaults = AuthSettings::default();
+        let auth = AuthSettings {
+            session_ttl: Duration::from_secs(parse_positive_u64(
+                "AGENT_SUPPORTS_SESSION_TTL_SECS",
+                defaults.session_ttl.as_secs(),
+            )?),
+            login_max_failures: parse_positive_u32(
+                "AGENT_SUPPORTS_LOGIN_MAX_FAILURES",
+                defaults.login_max_failures,
+            )?,
+            login_lockout: Duration::from_secs(parse_positive_u64(
+                "AGENT_SUPPORTS_LOGIN_LOCKOUT_SECS",
+                defaults.login_lockout.as_secs(),
+            )?),
+        };
+
         Ok(Self {
             bind,
             db_path,
             crypto,
             admin_password,
             cors_origins,
+            auth,
         })
+    }
+}
+
+fn parse_positive_u64(name: &str, default: u64) -> Result<u64, String> {
+    match env::var(name) {
+        Ok(raw) => {
+            let value: u64 = raw
+                .trim()
+                .parse()
+                .map_err(|_| format!("invalid {name}: {raw}"))?;
+            if value == 0 {
+                return Err(format!("{name} must be greater than 0"));
+            }
+            Ok(value)
+        }
+        Err(_) => Ok(default),
+    }
+}
+
+fn parse_positive_u32(name: &str, default: u32) -> Result<u32, String> {
+    match env::var(name) {
+        Ok(raw) => {
+            let value: u32 = raw
+                .trim()
+                .parse()
+                .map_err(|_| format!("invalid {name}: {raw}"))?;
+            if value == 0 {
+                return Err(format!("{name} must be greater than 0"));
+            }
+            Ok(value)
+        }
+        Err(_) => Ok(default),
     }
 }

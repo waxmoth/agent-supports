@@ -4,7 +4,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use crate::auth::{new_session_token, password_matches, AdminAuth, AgentAuth};
+use crate::auth::{extract_bearer, new_session_token, password_matches, AdminAuth, AgentAuth};
 use crate::error::AppError;
 use crate::models::{
     AgentPublic, AgentSummary, AgentTokenValue, CreatedAgent, LoginRequest, LoginResponse,
@@ -47,15 +47,16 @@ async fn login(
     State(state): State<AppState>,
     Json(body): Json<LoginRequest>,
 ) -> Result<Json<LoginResponse>, AppError> {
+    if state.login_is_locked()? {
+        return Err(AppError::TooManyRequests);
+    }
     if !password_matches(&state.admin_password, &body.password) {
+        state.record_login_failure()?;
         return Err(AppError::Unauthorized);
     }
+    state.record_login_success()?;
     let token = new_session_token();
-    state
-        .sessions
-        .lock()
-        .map_err(|_| AppError::Internal)?
-        .insert(token.clone());
+    state.insert_session(&token)?;
     Ok(Json(LoginResponse { token }))
 }
 
@@ -64,17 +65,12 @@ async fn logout(
     _admin: AdminAuth,
     headers: axum::http::HeaderMap,
 ) -> Result<StatusCode, AppError> {
-    if let Some(value) = headers
+    if let Some(token) = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
+        .and_then(extract_bearer)
     {
-        if let Some(token) = value.strip_prefix("Bearer ") {
-            state
-                .sessions
-                .lock()
-                .map_err(|_| AppError::Internal)?
-                .remove(token);
-        }
+        state.revoke_session(token)?;
     }
     Ok(StatusCode::NO_CONTENT)
 }

@@ -1,6 +1,9 @@
+use std::time::{Duration, Instant};
+
 use axum::extract::FromRequestParts;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
+use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
 use crate::error::AppError;
@@ -13,15 +16,67 @@ pub struct AgentAuth {
     pub agent_id: String,
 }
 
+#[derive(Clone, Debug)]
+pub struct AuthSettings {
+    pub session_ttl: Duration,
+    pub login_max_failures: u32,
+    pub login_lockout: Duration,
+}
+
+impl Default for AuthSettings {
+    fn default() -> Self {
+        Self {
+            session_ttl: Duration::from_secs(8 * 60 * 60),
+            login_max_failures: 5,
+            login_lockout: Duration::from_secs(15 * 60),
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct LoginGuard {
+    failures: u32,
+    locked_until: Option<Instant>,
+}
+
+impl LoginGuard {
+    pub(crate) fn is_locked(&mut self, now: Instant) -> bool {
+        match self.locked_until {
+            Some(until) if now < until => true,
+            Some(_) => {
+                self.failures = 0;
+                self.locked_until = None;
+                false
+            }
+            None => false,
+        }
+    }
+
+    pub(crate) fn record_failure(&mut self, now: Instant, max_failures: u32, lockout: Duration) {
+        self.failures = self.failures.saturating_add(1);
+        if self.failures >= max_failures {
+            self.locked_until = Some(now + lockout);
+        }
+    }
+
+    pub(crate) fn record_success(&mut self) {
+        self.failures = 0;
+        self.locked_until = None;
+    }
+}
+
 fn bearer_token(parts: &Parts) -> Option<&str> {
     let value = parts.headers.get(AUTHORIZATION)?.to_str().ok()?;
     extract_bearer(value)
 }
 
-fn extract_bearer(value: &str) -> Option<&str> {
-    let token = value
-        .strip_prefix("Bearer ")
-        .or_else(|| value.strip_prefix("bearer "))?;
+pub(crate) fn extract_bearer(value: &str) -> Option<&str> {
+    let value = value.trim();
+    let (scheme, token) = value.split_once(char::is_whitespace)?;
+    if !scheme.eq_ignore_ascii_case("bearer") {
+        return None;
+    }
+    let token = token.trim();
     if token.is_empty() {
         None
     } else {
@@ -40,6 +95,10 @@ pub fn password_matches(expected: &str, provided: &str) -> bool {
     tokens_equal(expected, provided)
 }
 
+pub(crate) fn hash_session_token(token: &str) -> String {
+    hex::encode(Sha256::digest(token.as_bytes()))
+}
+
 impl FromRequestParts<AppState> for AdminAuth {
     type Rejection = AppError;
 
@@ -48,8 +107,7 @@ impl FromRequestParts<AppState> for AdminAuth {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         let token = bearer_token(parts).ok_or(AppError::Unauthorized)?;
-        let sessions = state.sessions.lock().map_err(|_| AppError::Internal)?;
-        if sessions.contains(token) {
+        if state.session_is_valid(token)? {
             Ok(AdminAuth)
         } else {
             Err(AppError::Unauthorized)

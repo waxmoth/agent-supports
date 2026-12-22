@@ -27,7 +27,7 @@ Every `POST /mcp` call requires the calling agent's own token:
 Authorization: Bearer <agent-token>
 ```
 
-Copy the token from the admin UI for that agent. `bearer` is also accepted as the scheme. Missing or wrong tokens return HTTP `401` with `{"error":"unauthorized"}`.
+Copy the token from the admin UI for that agent. The `Bearer` scheme is matched case-insensitively. Missing or wrong tokens return HTTP `401` with `{"error":"unauthorized"}`.
 
 The admin UI session token is not valid for MCP. A shared environment token is not used.
 
@@ -45,6 +45,9 @@ Optional:
 - `AGENT_SUPPORTS_BIND` — default `127.0.0.1:8787`
 - `AGENT_SUPPORTS_DB_PATH` — default `./data/agent-supports.db`
 - `AGENT_SUPPORTS_CORS_ORIGINS` — default `http://127.0.0.1:5173,http://localhost:5173`
+- `AGENT_SUPPORTS_SESSION_TTL_SECS` — admin session lifetime, default `28800`
+- `AGENT_SUPPORTS_LOGIN_MAX_FAILURES` — failed admin logins before lockout, default `5`
+- `AGENT_SUPPORTS_LOGIN_LOCKOUT_SECS` — admin login lockout duration, default `900`
 
 MCP clients need the URL and that agent's token from the admin UI.
 
