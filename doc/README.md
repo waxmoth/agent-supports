@@ -74,7 +74,7 @@ The API listens on `http://127.0.0.1:8787` by default. The Vite dev server proxi
 
 Useful endpoints:
 
-- `POST /api/admin/login` — admin password, returns a session token
+- `POST /api/admin/login` — admin password, returns a session token. Failed attempts are rate-limited
 - `GET/POST /api/admin/agents` — list or create agents (admin session)
 - `GET/PUT/DELETE /api/admin/agents/{id}` — view, edit, or delete an agent. Admin detail returns secret key names only
 - `GET /api/admin/agents/{id}/secrets/{key}` — decrypt one secret for admin copy; the UI does not display the value
@@ -85,7 +85,7 @@ Useful endpoints:
 - `GET/PUT/DELETE /api/v1/secrets/{key}` — read, update, or delete one of the calling agent's secrets
 - `POST /mcp` — MCP JSON-RPC for the calling agent's own secrets
 
-Admin calls use the admin session token. Agent REST and MCP calls use that agent's token.
+Admin calls use the admin session token. Sessions expire after `AGENT_SUPPORTS_SESSION_TTL_SECS` (default 8 hours). After `AGENT_SUPPORTS_LOGIN_MAX_FAILURES` failed logins (default 5), login is locked for `AGENT_SUPPORTS_LOGIN_LOCKOUT_SECS` (default 15 minutes). Agent REST and MCP calls use that agent's token. The `Authorization` scheme is `Bearer` and is matched case-insensitively.
 
 ## Point an MCP client at the server
 
@@ -118,4 +118,5 @@ The backend tests cover encrypt/decrypt and assert that stored SQLite rows and d
 - Secret values are encrypted with AES-256-GCM before they are written to SQLite.
 - The encryption key is read from `AGENT_SUPPORTS_ENCRYPTION_KEY` and is never stored in the database.
 - Error responses use generic messages and do not include secret values.
+- Admin session tokens are stored hashed in memory and expire. Repeated failed logins lock the login endpoint.
 - Keep `.env` out of git. `.env.example` contains placeholders only.

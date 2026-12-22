@@ -30,7 +30,7 @@ async fn main() {
 
     let bind = config.bind;
     let cors = config.cors_origins.clone();
-    let state = AppState::new(db, config.crypto, config.admin_password);
+    let state = AppState::with_auth(db, config.crypto, config.admin_password, config.auth);
     state
         .db
         .ensure_agent_tokens(&state.crypto)

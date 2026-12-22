@@ -13,6 +13,8 @@ pub enum AppError {
     BadRequest(String),
     #[error("conflict")]
     Conflict,
+    #[error("too many login attempts")]
+    TooManyRequests,
     #[error("internal error")]
     Internal,
 }
@@ -24,6 +26,7 @@ impl AppError {
             AppError::NotFound => StatusCode::NOT_FOUND,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
             AppError::Conflict => StatusCode::CONFLICT,
+            AppError::TooManyRequests => StatusCode::TOO_MANY_REQUESTS,
             AppError::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
