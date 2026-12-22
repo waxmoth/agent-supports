@@ -5,7 +5,7 @@ export default [
   { ignores: ["dist/", "node_modules/"] },
   js.configs.recommended,
   {
-    files: ["src/**/*.js", "vite.config.js"],
+    files: ["src/**/*.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",
@@ -16,7 +16,7 @@ export default [
     },
   },
   {
-    files: ["tests/**/*.js"],
+    files: ["tests/**/*.js", "vite.config.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",
