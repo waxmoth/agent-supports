@@ -1,12 +1,12 @@
 use axum::extract::State;
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::auth::{authorize_agent_header, AgentAuth};
+use crate::auth::{AgentAuth, authorize_agent_header};
 use crate::error::AppError;
 use crate::state::AppState;
 
@@ -186,8 +186,10 @@ fn tools_call(state: &AppState, agent: &AgentAuth, params: Value) -> Result<Valu
         .ok_or_else(|| AppError::BadRequest("tool name is required".into()))?;
     let args = params.get("arguments").cloned().unwrap_or(json!({}));
     let text = match name {
-        "list_secrets" => serde_json::to_string_pretty(&state.db.list_secret_meta(&agent.agent_id)?)
-            .map_err(|_| AppError::Internal)?,
+        "list_secrets" => {
+            serde_json::to_string_pretty(&state.db.list_secret_meta(&agent.agent_id)?)
+                .map_err(|_| AppError::Internal)?
+        }
         "get_secret" => {
             let key = required_arg(&args, "key")?;
             let secret = state.db.get_secret(&state.crypto, &agent.agent_id, key)?;
@@ -224,7 +226,8 @@ fn tools_call(state: &AppState, agent: &AgentAuth, params: Value) -> Result<Valu
             state
                 .db
                 .append_log(Some(&agent.agent_id), "agent", "secret.delete", key)?;
-            serde_json::to_string_pretty(&json!({ "deleted": key })).map_err(|_| AppError::Internal)?
+            serde_json::to_string_pretty(&json!({ "deleted": key }))
+                .map_err(|_| AppError::Internal)?
         }
         "list_agents" | "get_agent" => {
             return Ok(json!({

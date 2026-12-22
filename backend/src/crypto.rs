@@ -1,7 +1,7 @@
-use aes_gcm::aead::{Aead, KeyInit, Nonce};
 use aes_gcm::Aes256Gcm;
-use base64::engine::general_purpose::STANDARD as BASE64;
+use aes_gcm::aead::{Aead, KeyInit, Nonce};
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use rand::Rng;
 
 const NONCE_LEN: usize = 12;
@@ -69,8 +69,7 @@ impl Crypto {
             return Err(CryptoError::Encoding);
         }
         let (nonce_bytes, ciphertext) = packed.split_at(NONCE_LEN);
-        let nonce =
-            Nonce::<Aes256Gcm>::try_from(nonce_bytes).map_err(|_| CryptoError::Encoding)?;
+        let nonce = Nonce::<Aes256Gcm>::try_from(nonce_bytes).map_err(|_| CryptoError::Encoding)?;
         let plaintext = self
             .cipher
             .decrypt(&nonce, ciphertext)

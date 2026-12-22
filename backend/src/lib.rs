@@ -8,17 +8,14 @@ pub mod models;
 pub mod rest;
 pub mod state;
 
-use axum::http::{HeaderValue, Method};
 use axum::Router;
+use axum::http::{HeaderValue, Method};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use crate::state::AppState;
 
 pub fn app(state: AppState, cors_origins: &[String]) -> Router {
-    let origins: Vec<HeaderValue> = cors_origins
-        .iter()
-        .filter_map(|o| o.parse().ok())
-        .collect();
+    let origins: Vec<HeaderValue> = cors_origins.iter().filter_map(|o| o.parse().ok()).collect();
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(origins))
         .allow_methods([

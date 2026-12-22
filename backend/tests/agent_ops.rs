@@ -15,7 +15,10 @@ fn setup() -> (Database, Crypto, String, String) {
 #[test]
 fn agent_creates_updates_and_deletes_own_secret() {
     let (db, crypto, agent_id, token) = setup();
-    assert_eq!(db.agent_id_for_token(&token).unwrap().as_deref(), Some(agent_id.as_str()));
+    assert_eq!(
+        db.agent_id_for_token(&token).unwrap().as_deref(),
+        Some(agent_id.as_str())
+    );
 
     let created = db
         .create_secret(&crypto, &agent_id, "api_key", "first-value")
@@ -41,7 +44,8 @@ fn agent_creates_updates_and_deletes_own_secret() {
 fn operation_logs_omit_secret_values() {
     let (db, crypto, agent_id, _) = setup();
     let secret = "must-not-appear-in-logs";
-    db.create_secret(&crypto, &agent_id, "token", secret).unwrap();
+    db.create_secret(&crypto, &agent_id, "token", secret)
+        .unwrap();
     db.append_log(Some(&agent_id), "agent", "secret.create", "token")
         .unwrap();
     let logs = db.list_logs(Some(&agent_id)).unwrap();
