@@ -3,7 +3,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use chrono::Utc;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
@@ -19,13 +19,13 @@ pub struct Database {
 
 impl Database {
     pub fn open(path: &Path) -> Result<Self, AppError> {
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent).map_err(|err| {
-                    tracing::error!("failed to create db directory: {err}");
-                    AppError::Internal
-                })?;
-            }
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent).map_err(|err| {
+                tracing::error!("failed to create db directory: {err}");
+                AppError::Internal
+            })?;
         }
         let conn = Connection::open(path)?;
         init_schema(&conn)?;
@@ -428,8 +428,18 @@ fn init_schema(conn: &Connection) -> Result<(), AppError> {
     )?;
     add_column_if_missing(conn, "agents", "token_hash", "TEXT")?;
     add_column_if_missing(conn, "agents", "token_ciphertext", "TEXT")?;
-    add_column_if_missing(conn, "agent_secrets", "created_at", "TEXT NOT NULL DEFAULT ''")?;
-    add_column_if_missing(conn, "agent_secrets", "updated_at", "TEXT NOT NULL DEFAULT ''")?;
+    add_column_if_missing(
+        conn,
+        "agent_secrets",
+        "created_at",
+        "TEXT NOT NULL DEFAULT ''",
+    )?;
+    add_column_if_missing(
+        conn,
+        "agent_secrets",
+        "updated_at",
+        "TEXT NOT NULL DEFAULT ''",
+    )?;
     let now = Utc::now().to_rfc3339();
     conn.execute(
         "UPDATE agent_secrets SET created_at = ?1 WHERE created_at IS NULL OR created_at = ''",
@@ -454,7 +464,10 @@ fn add_column_if_missing(
         .filter_map(Result::ok)
         .any(|name| name == column);
     if !exists {
-        conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {column} {decl}"), [])?;
+        conn.execute(
+            &format!("ALTER TABLE {table} ADD COLUMN {column} {decl}"),
+            [],
+        )?;
     }
     Ok(())
 }

@@ -1,6 +1,6 @@
 use agent_supports::crypto::Crypto;
-use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 
 fn test_crypto() -> Crypto {
     Crypto::from_key_bytes(&[7u8; 32]).unwrap()

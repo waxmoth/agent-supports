@@ -4,7 +4,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use crate::auth::{new_session_token, password_matches, AdminAuth, AgentAuth};
+use crate::auth::{AdminAuth, AgentAuth, new_session_token, password_matches};
 use crate::error::AppError;
 use crate::models::{
     AgentPublic, AgentSummary, AgentTokenValue, CreatedAgent, LoginRequest, LoginResponse,
@@ -30,7 +30,10 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/admin/logs", get(admin_logs))
         .route("/api/v1/me", get(agent_me))
-        .route("/api/v1/secrets", get(agent_list_secrets).post(agent_create_secret))
+        .route(
+            "/api/v1/secrets",
+            get(agent_list_secrets).post(agent_create_secret),
+        )
         .route(
             "/api/v1/secrets/{key}",
             get(agent_get_secret)
@@ -67,14 +70,13 @@ async fn logout(
     if let Some(value) = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
+        && let Some(token) = value.strip_prefix("Bearer ")
     {
-        if let Some(token) = value.strip_prefix("Bearer ") {
-            state
-                .sessions
-                .lock()
-                .map_err(|_| AppError::Internal)?
-                .remove(token);
-        }
+        state
+            .sessions
+            .lock()
+            .map_err(|_| AppError::Internal)?
+            .remove(token);
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -225,15 +227,13 @@ async fn agent_create_secret(
     agent: AgentAuth,
     Json(body): Json<SecretWriteRequest>,
 ) -> Result<(StatusCode, Json<SecretMeta>), AppError> {
-    let meta = state
+    let meta =
+        state
+            .db
+            .create_secret(&state.crypto, &agent.agent_id, body.key.trim(), &body.value)?;
+    state
         .db
-        .create_secret(&state.crypto, &agent.agent_id, body.key.trim(), &body.value)?;
-    state.db.append_log(
-        Some(&agent.agent_id),
-        "agent",
-        "secret.create",
-        &meta.key,
-    )?;
+        .append_log(Some(&agent.agent_id), "agent", "secret.create", &meta.key)?;
     Ok((StatusCode::CREATED, Json(meta)))
 }
 

@@ -22,11 +22,7 @@ fn extract_bearer(value: &str) -> Option<&str> {
     let token = value
         .strip_prefix("Bearer ")
         .or_else(|| value.strip_prefix("bearer "))?;
-    if token.is_empty() {
-        None
-    } else {
-        Some(token)
-    }
+    if token.is_empty() { None } else { Some(token) }
 }
 
 fn tokens_equal(a: &str, b: &str) -> bool {
@@ -69,7 +65,10 @@ impl FromRequestParts<AppState> for AgentAuth {
     }
 }
 
-pub fn authorize_agent_header(state: &AppState, header: Option<&str>) -> Result<AgentAuth, AppError> {
+pub fn authorize_agent_header(
+    state: &AppState,
+    header: Option<&str>,
+) -> Result<AgentAuth, AppError> {
     let Some(value) = header else {
         return Err(AppError::Unauthorized);
     };
