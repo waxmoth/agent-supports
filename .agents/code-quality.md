@@ -7,10 +7,13 @@ these exact gates.
 
 ```sh
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo build --all-targets
-cargo test
+cargo clippy --locked --all-targets -- -D warnings
+cargo build --locked --all-targets
+cargo test --locked
 ```
+
+`--locked` pins the commands to the committed `Cargo.lock`, exactly as
+CI runs them; a stale lockfile must fail locally, not on the PR.
 
 ## Frontend (`frontend/`)
 

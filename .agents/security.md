@@ -20,9 +20,17 @@ absolute.
 - Never store or log plaintext secret values. Plaintext must never
   reach SQLite — including the WAL file (regression tests in
   `backend/tests/crypto_and_storage.rs` enforce this).
-- Agent tokens are stored as SHA-256 hashes plus encrypted copies;
-  comparisons of tokens and passwords use constant-time equality
-  (`subtle`).
+- Comparison behavior differs by credential type, by design:
+  - the admin password is checked with constant-time equality
+    (`subtle`, `password_matches` in `backend/src/auth.rs`);
+  - admin session tokens are matched with `HashSet::contains`;
+  - agent bearer tokens are hashed with SHA-256 and matched by hash
+    lookup in SQLite (`agent_id_for_token` in `backend/src/db.rs`).
+  Only the first is a constant-time comparison. That is acceptable
+  because session and agent tokens each carry 256 bits of random
+  entropy, so neither lookup leaks anything exploitable. Do not
+  replace them with lower-entropy or guessable identifiers without
+  revisiting this trade-off.
 - Do not weaken these invariants (no ECB, no reused nonces, no
   timing-leaky comparisons) without an explicit design discussion.
 
